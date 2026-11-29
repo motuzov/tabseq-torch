@@ -13,6 +13,11 @@ from tabseq_torch.dl.types import (
 
 
 class TbDataset:
+    """
+    TbDataset converts each group of table rows into a single sequence sample.
+    Each input column becomes its own tensor, and the column tensors are returned together as a GroupTensors object. Downstream, a DataLoader collects these GroupTensors objects into batches.
+    """
+
     def __init__(self) -> None:
         self._column2type: dict[str, ColumnType] = {}
         self._type_columns: ColumnsByType = {}
