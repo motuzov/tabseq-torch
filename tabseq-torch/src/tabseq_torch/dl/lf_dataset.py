@@ -2,9 +2,10 @@ import json
 import os
 import random
 import shutil
+from collections.abc import Hashable, Iterator
 from copy import copy
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import duckdb as dd
 import pandas as pd
@@ -13,6 +14,7 @@ from torch.utils.data import IterableDataset, get_worker_info
 
 from tabseq_torch.dl.padded_batch import GroupTensors
 from tabseq_torch.dl.tb_dataset import INDEX, ColumnsByType, TbDataset
+from .aug import random_slice
 
 
 def encode_categorical_cl(
@@ -49,7 +51,7 @@ class EncodedDataCatalog:
 
     @property
     def labeled(self) -> bool:
-        return not self._labels_col_name == ""
+        return self._labels_col_name != ""
 
     @property
     def labels(self) -> Path:
@@ -179,6 +181,7 @@ class LazyDataset(TbDataset, IterableDataset):
         columns_by_type: ColumnsByType,
         label_cl_name="labels",
         timeline_cl_name="T",
+        gen_pairs=False,
     ) -> None:
         self.dc = EncodedDataCatalog(src_parquet, labels_col_name=label_cl_name)
         with open(self.dc.cat2code) as infile:
@@ -204,6 +207,7 @@ class LazyDataset(TbDataset, IterableDataset):
         self._group_filter_items: list[int] = []
         self._belong_group = True
         self.print_debug_info = False
+        self._gen_pairs = gen_pairs
         # TODO: Validation of n_partitions, cat_columns, etc.
 
     def to_subset(self, group_filter_items: list[int], belong_group: bool):
@@ -250,17 +254,88 @@ class LazyDataset(TbDataset, IterableDataset):
         else:
             return self.stats[_num_groups_stat] - len(self._group_filter_items)
 
+    def _join_chunks(
+        self, gidx: int, df_chunks: list[pd.DataFrame], aug: bool = True
+    ) -> dict[Hashable, Any]:
+        group_items: dict[Hashable, Any] = {}
+        for df in df_chunks:
+            gdf = df.loc[gidx]
+            gdf_aug = random_slice(gdf) if aug else gdf
+            group_items |= gdf_aug.to_dict()
+        return group_items
+
+    def _gen_group_tensors(
+        self, df_label_chank: pd.DataFrame, df_chunks: list[pd.DataFrame]
+    ) -> Iterator[GroupTensors]:
+        gindeces: list[Hashable] = df_label_chank.index.to_list()
+        for gidx in random.sample(gindeces, len(gindeces)):
+            lable = df_label_chank.loc[gidx][self._label_cl_name]
+            group_items: dict[Hashable, Any] = {}
+            for df in df_chunks:
+                gdf = df.loc[gidx]
+                group_items |= gdf.to_dict()
+            yield GroupTensors(
+                column_items=group_items,
+                columns_by_type=self.columns_by_type,
+                label=cast(int, lable),
+            )
+
+    def _gen_arg_pairs_group_tensors(
+        self, df_label_chank: pd.DataFrame, df_chunks: list[pd.DataFrame]
+    ) -> Iterator[tuple[GroupTensors, GroupTensors]]:
+        gindeces: list[Hashable] = df_chunks[0].index.to_list()
+        pairs: tuple[GroupTensors, GroupTensors] = []
+        num_positive = 5
+        num_neg = 10
+        for gidx in random.sample(gindeces, len(gindeces)):
+            gt = GroupTensors(
+                column_items=self._join_chunks(
+                    gidx=gidx, df_chunks=df_chunks, aug=False
+                ),
+                columns_by_type=self.columns_by_type,
+            )
+            for _ in range(num_positive):
+                pairs.append(
+                    (
+                        gt,
+                        GroupTensors(
+                            column_items=self._join_chunks(
+                                gidx=gidx, df_chunks=df_chunks
+                            ),
+                            columns_by_type=self.columns_by_type,
+                            target=1,
+                        ),
+                    )
+                )
+            for gidx_ in random.sample(gindeces, len(num_neg)):
+                if gidx_ == gidx:
+                    continue
+                pairs.append(
+                    (
+                        gt,
+                        GroupTensors(
+                            column_items=self._join_chunks(
+                                gidx=gidx_, df_chunks=df_chunks
+                            ),
+                            columns_by_type=self.columns_by_type,
+                            target=0,
+                        ),
+                    )
+                )
+
+        yield from random.sample(len(pairs))
+
     def __iter__(self):
         for chunk in ChunkIdGenerator(self._num_partitions):
             df_label_chank: pd.DataFrame = self.read_chunk_dd(
                 path=self.dc.labels, chunk=chunk, groupby=False
             )
-            dfs = []
-            df_chank: pd.DataFrame = self.read_chunk_dd(
+            df_chunks = []
+            df_chunk = self.read_chunk_dd(
                 path=self.dc.cat,
                 chunk=chunk,
             )
-            dfs.append(df_chank)
+            df_chunks.append(df_chunk)
             self._is_valid_chank = True
             if self.num_columns:
                 df_num_chank: pd.DataFrame = self.read_chunk_dd(
@@ -269,26 +344,20 @@ class LazyDataset(TbDataset, IterableDataset):
                     columns=self.num_columns + [self.groupby, INDEX],
                 )
                 # df_num_chank = df_num_chank.drop(self.groupby, axis=1)
-                dfs.append(df_num_chank)
+                df_chunks.append(df_num_chank)
                 # TODO: try to concatenate and check the T order
                 # rel_chank = rel_chank.join(rel_num_chank, condition=INDEX, how="inner")
-
-            gindeces = df_label_chank.index.to_list()
-            gidx: int
-            for gidx in random.sample(gindeces, len(gindeces)):
-                name: str = self._label_cl_name
-                lable = df_label_chank.loc[gidx][name]
-                group_items = {}
-                for df in dfs:
-                    gdf = df.loc[gidx]
-                    group_items |= gdf.to_dict()
-                yield GroupTensors(
-                    column_items=group_items,
-                    columns_by_type=self.columns_by_type,
-                    label=cast(int, lable),
+            if not self._gen_pairs:
+                self._gen_group_tensors(
+                    df_label_chank=df_label_chank, df_chunks=df_chunks
+                )
+            else:
+                self._gen_arg_pairs_group_tensors(
+                    df_label_chank=df_label_chank, df_chunks=df_chunks
                 )
 
-            chunk_memory_usage = df_chank.memory_usage().sum()
+            chunk_memory_usage = df_chunk.memory_usage().sum()
+
             if self.print_debug_info:
                 print(f"\nchunk memory: {chunk_memory_usage / (1024**2):.2f} MB")
 
@@ -326,8 +395,7 @@ class Subset(IterableDataset):
         return len(self._dataset)
 
     def __iter__(self):
-        for group_data in self._dataset:
-            yield group_data
+        yield from self._dataset
 
 
 def random_split(dataset: LazyDataset, test_size: float = 0.2) -> tuple[Subset, Subset]:
