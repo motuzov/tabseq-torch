@@ -1,5 +1,6 @@
 import random
 from collections import defaultdict
+from collections.abc import Hashable, Iterator
 from copy import deepcopy
 from functools import cached_property
 from pathlib import Path
@@ -163,6 +164,7 @@ class LazyDataset(TbDataset, IterableDataset):
     def __init__(
         self,
         chunk_reader: ChunkReader,
+        gen_pairs=False,
     ) -> None:
         TbDataset.__init__(
             self,
@@ -179,6 +181,7 @@ class LazyDataset(TbDataset, IterableDataset):
             list[TbMetadata]
         )
         self.targetmeta: TargetsMetadata | None = None
+        self._gen_pairs = gen_pairs
 
     @property
     def chunk_reader(self) -> ChunkReader:
@@ -266,9 +269,28 @@ class LazyDataset(TbDataset, IterableDataset):
         for chunk_id in self._chunk_reader:
             self._chunk_reader.materialize(chunk_id)
             gids = self._chunk_reader.gids
+            pairs: tuple[GroupTensors, GroupTensors] = []
+            num_positive = 5
+            num_neg = 10
             for gid in random.sample(gids, len(gids)):
-                group_items: TbGroupItems = self._chunk_reader.get_group_items(gid)
-                yield self.create_group_data(group_items, gid=gid)
+                gt: GroupTensors = self.create_group_data(
+                    group_items=self._chunk_reader.get_group_items(gid), gid=gid
+                )
+                if self._gen_pairs:
+                    for _ in range(num_positive):
+                        pairs.append(
+                            (gt, self._chunk_reader.get_group_items(gid, aug=True))
+                        )
+                    for gid_ in random.sample(gids, len(num_neg)):
+                        if gid_ == gid:
+                            continue
+                        pairs.append(
+                            (gt, self._chunk_reader.get_group_items(gid_, aug=True))
+                        )
+                else:
+                    yield gt
+
+            yield from random.sample(len(pairs))
 
     @property
     def num_classes(self) -> int:

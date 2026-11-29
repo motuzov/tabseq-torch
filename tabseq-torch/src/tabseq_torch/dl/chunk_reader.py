@@ -8,6 +8,7 @@ import pandas as pd
 from torch.utils.data import get_worker_info
 
 from tabseq_torch.dl.types import TbGroupItems
+from .aug import random_slice
 
 
 class ChunkIdGenerator:
@@ -86,7 +87,7 @@ class ChunkReader:
         raise NotImplementedError()
 
     @abstractmethod
-    def get_group_items(self, gidx: int) -> TbGroupItems:
+    def get_group_items(self, gidx: int, aug: bool) -> TbGroupItems:
         raise NotImplementedError()
 
     @abstractmethod
@@ -243,12 +244,12 @@ class DDChunkReader(ChunkReader):
     ):
         return self.df_targets_chunk.loc[gidx][column]
 
-    def get_group_items(self, gidx: int) -> TbGroupItems:
+    def get_group_items(self, gidx: int, aug: bool = False) -> TbGroupItems:
         group_items: TbGroupItems = {}
-        df: pd.DataFrame
         for df in self._chunk_dfs:
             gdf = df.loc[gidx]
-            group_items |= gdf.to_dict()
+            gdf_aug = random_slice(gdf) if aug else gdf
+            gdf_aug.to_dict()
         return group_items
 
     def set_groups_filter(
