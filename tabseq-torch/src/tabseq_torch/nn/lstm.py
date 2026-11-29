@@ -124,7 +124,7 @@ class TabLSTM(nn.Module):
         self,
         input_size: int,
         h_size: int,
-        num_classes: int,
+        num_classes: int = 0,
         pooling_type: PoolingType = PoolingType.AVG,
         attention: bool = False,
         bidirectional: bool = False,
@@ -146,7 +146,11 @@ class TabLSTM(nn.Module):
             self.ctx: Ctx = _create_pooling(
                 pooling_type, h_size=h_size, bidirectional=self.lstm.bidirectional
             )
-        self.h2o = nn.Linear(in_features=self.ctx.out_featurs, out_features=num_classes)
+        self.num_classes = num_classes
+        if num_classes > 0:
+            self.h2o = nn.Linear(
+                in_features=self.ctx.out_featurs, out_features=num_classes
+            )
 
     def forward(self, batch: torch.Tensor, lengths: Lengths | None = None):
         """
@@ -171,5 +175,6 @@ class TabLSTM(nn.Module):
             )
             lengths_t = lengths_cpu.to(ho_t.device)
         h_ctx: torch.Tensor = self.ctx(ho_t, lengths_t)
-        o = self.h2o(h_ctx)
-        return o
+        if self.num_classes > 0:
+            return self.h2o(h_ctx)
+        return h_ctx
