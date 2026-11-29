@@ -14,7 +14,7 @@ COPY requirements.txt requirements.txt
 
 RUN pip install -r requirements.txt
 ENV TABSEQ_HOME=/home/jovyan/data/tabseq/
-
+RUN curl -fsSL https://claude.ai/install.sh | bash
 # COPY setup.sh setup.sh
 
 
