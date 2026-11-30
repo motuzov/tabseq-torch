@@ -289,8 +289,8 @@ class LazyDataset(TbDataset, IterableDataset):
                         )
                 else:
                     yield gt
-
-            yield from random.sample(len(pairs))
+            if self._gen_pairs:
+                yield from random.shuffle(pairs)
 
     @property
     def num_classes(self) -> int:

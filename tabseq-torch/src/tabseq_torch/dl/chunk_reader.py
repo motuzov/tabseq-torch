@@ -249,7 +249,7 @@ class DDChunkReader(ChunkReader):
         for df in self._chunk_dfs:
             gdf = df.loc[gidx]
             gdf_aug = random_slice(gdf) if aug else gdf
-            gdf_aug.to_dict()
+            group_items |= gdf_aug.to_dict()
         return group_items
 
     def set_groups_filter(
