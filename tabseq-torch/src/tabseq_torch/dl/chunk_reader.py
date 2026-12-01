@@ -248,8 +248,9 @@ class DDChunkReader(ChunkReader):
         group_items: TbGroupItems = {}
         for df in self._chunk_dfs:
             gdf = df.loc[gidx]
-            gdf_aug = random_slice(gdf) if aug else gdf
-            group_items |= gdf_aug.to_dict()
+            group_items |= gdf.to_dict()
+        if aug:
+            group_items = random_slice(pd.DataFrame(group_items)).to_dict(orient="list")
         return group_items
 
     def set_groups_filter(

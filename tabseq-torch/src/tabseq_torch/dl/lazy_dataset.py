@@ -281,7 +281,7 @@ class LazyDataset(TbDataset, IterableDataset):
                         pairs.append(
                             (gt, self._chunk_reader.get_group_items(gid, aug=True))
                         )
-                    for gid_ in random.sample(gids, len(num_neg)):
+                    for gid_ in random.choices(gids, k=num_neg):
                         if gid_ == gid:
                             continue
                         pairs.append(
@@ -290,7 +290,8 @@ class LazyDataset(TbDataset, IterableDataset):
                 else:
                     yield gt
             if self._gen_pairs:
-                yield from random.shuffle(pairs)
+                random.shuffle(pairs)
+                yield from pairs
 
     @property
     def num_classes(self) -> int:

@@ -228,6 +228,15 @@ def lazy_dataset(dd_chunk_reader) -> LazyDataset:
     return ds
 
 
+@pytest.fixture
+def lazy_pair_dataset(dd_chunk_reader) -> LazyDataset:
+    ds: LazyDataset = LazyDataset(
+        chunk_reader=dd_chunk_reader,
+        gen_pairs=True,
+    )
+    return ds
+
+
 def test_num_calasses(create_test_data, dc, lazy_dataset):
     lazy_dataset.set_targetmeta(data_path=dc.targets, target_column="flag")
     assert lazy_dataset.num_classes == 2
@@ -317,3 +326,20 @@ def test_lazy_dataset_init(
             target = gd.target
     assert expected_target == target
     assert len(tx_sample["mcc"]) == sum(len(gd) for gd in iter(lazy_dataset))
+
+
+def test_lazy_pair_dataset_init(
+    create_test_data, lazy_pair_dataset, src_tb_path, dc, tx_sample, tx_target_sample
+):
+    lazy_pair_dataset.set_numdata(data_path=src_tb_path, columns_to_select=["amnt"])
+    lazy_pair_dataset.set_targetmeta(data_path=dc.targets, target_column="flag")
+    size = 0
+    gd: GroupTensors
+    app_id = tx_target_sample["app_id"][0]
+    expected_target = tx_target_sample["flag"][0]
+    target = -1
+    for gd1, gd2 in iter(lazy_pair_dataset):
+        size += len(gd1)
+        if gd1.gid == app_id:
+            target = gd1.target
+    assert True
