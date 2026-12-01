@@ -13,6 +13,15 @@ type PairBatch = Annotated[tuple[Tensor, Tensor], "2D pairs"]
 
 
 class PaddedTabBatch:
+    """
+    Collate a group-wise batch into column-wise padded tensors.
+    Each sample in the input batch is one group of table rows. For every
+    column, the values from all groups are collected into a list of
+    sequences (one sequence per group) and passed to
+    ``torch.nn.utils.rnn.pad_sequence``. Groups with fewer rows are padded
+    to the length of the longest group in the batch.
+    """
+
     def __init__(self, batch_size: int, type_columns: ColumnsByType):
         # save lengths befor padding
         self._batch_size = batch_size
