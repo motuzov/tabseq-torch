@@ -39,6 +39,9 @@ from tabseq_torch.dl.padded_batch import (
     collate_padded_batch_fn as collate_padded_batch_fn,
 )
 from tabseq_torch.dl.padded_batch import (
+    collate_padded_batch_fn as collate_padded_batch_fn,
+)
+from tabseq_torch.dl.padded_batch import (
     dummy_collate_fn as dummy_collate_fn,
 )
 from tabseq_torch.dl.tb_dataset import ColumnsByType as ColumnsByType

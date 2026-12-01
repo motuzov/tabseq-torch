@@ -29,10 +29,5 @@ class Tab2Seq(nn.Module):
     def output_size(self) -> int:
         return sum([e.output_size for e in self.encoders])
 
-    def forward(
-        self, padded_batch: PaddedTabBatch
-    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
-        t = torch.cat([e(padded_batch) for e in self.encoders], 2)
-        if padded_batch.is_pair:
-            return torch.chunk(t, chunks=2, dim=1)
-        return t
+    def forward(self, padded_batch: PaddedTabBatch) -> torch.Tensor:
+        return torch.cat([e(padded_batch) for e in self.encoders], 2)

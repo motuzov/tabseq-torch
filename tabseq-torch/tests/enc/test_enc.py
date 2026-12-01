@@ -1,6 +1,12 @@
 import pytest
 import torch
-from tabseq_torch.dl import CatNum, ColumnType, PaddedTabBatch, cat_embedding_params
+from tabseq_torch.dl import (
+    CatNum,
+    ColumnType,
+    PaddedTabBatch,
+    cat_embedding_params,
+    collate_padded_batch_fn,
+)
 from tabseq_torch.dl.padded_batch import GroupTensors
 from tabseq_torch.dl.tb_dataset import TbDataset
 from tabseq_torch.tab2sec.cat import CatColumnsEncoder
@@ -51,7 +57,7 @@ def padded_batch(dataset) -> PaddedTabBatch:
         gid=2,
     )
 
-    return PaddedTabBatch([g1, g2])
+    return collate_padded_batch_fn([g1, g2])
 
 
 def test_encoders(

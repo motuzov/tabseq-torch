@@ -3,13 +3,6 @@ from typing import Any, cast
 
 import lightning as L
 import torch
-from lightning.pytorch.loggers import TensorBoardLogger
-from torch.utils.tensorboard.writer import SummaryWriter
-from torchmetrics.classification import (
-    BinaryAUROC,
-    BinaryAveragePrecision,
-    BinaryPrecisionRecallCurve,
-)
 
 from tabseq_torch.dl import (
     CatColEmbeddingParams,
@@ -17,9 +10,9 @@ from tabseq_torch.dl import (
     ColumnType,
     PaddedTabBatch,
 )
+from tabseq_torch.nn.cpc import ContrastiveLoss
 from tabseq_torch.nn.lstm import Attention, PoolingType, TabLSTM
 from tabseq_torch.tab2sec import CatColumnsEncoder, NumColumnsEncoder, Tab2Seq
-from tabseq_torch.nn.cpc import ContrastiveLoss
 
 
 class LogPRMethod(Enum):
@@ -75,13 +68,14 @@ class LitContrastiveLSTM(L.LightningModule):
         self._validation_step_num_batchs_checksum = 0
         self.log_pr_with: LogPRMethod = log_pr_with
 
-    def _forward(self, batch: PaddedTabBatch) -> tuple[torch.Tensor, torch.Tensor]:
-        e1_batch, e2_batch = self.tab2sec(batch)
-        h1 = self.lstm(e1_batch, batch.lengths).squeeze(-1)
-        h2 = self.lstm(e2_batch, batch.lengths).squeeze(-1)
+    def _forward(
+        self, batch: tuple[PaddedTabBatch, PaddedTabBatch]
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        h1 = self.lstm(self.tab2sec(batch[0]), batch.lengths).squeeze(-1)
+        h2 = self.lstm(self.tab2sec(batch[1]), batch.lengths).squeeze(-1)
         return h1, h2
 
-    def training_step(self, batch: PaddedTabBatch, batch_idx):
+    def training_step(self, batch: tuple[PaddedTabBatch, PaddedTabBatch], batch_idx):
         h1, h2 = self._forward(batch)
         loss = self.loss(h1, h2, batch.targets)
         batch_size = len(batch)
@@ -129,8 +123,12 @@ class LitContrastiveLSTM(L.LightningModule):
                 return {"optimizer": optimizer, "lr_scheduler": scheduler}
 
     def transfer_batch_to_device(
-        self, batch, device: torch.device, dataloader_idx
-    ) -> PaddedTabBatch:
-        if isinstance(batch, PaddedTabBatch):
-            batch.to(device)
+        self,
+        batch: tuple[PaddedTabBatch, PaddedTabBatch],
+        device: torch.device,
+        dataloader_idx,
+    ) -> tuple[PaddedTabBatch, PaddedTabBatch]:
+        for padded_batch in batch:
+            if isinstance(padded_batch, PaddedTabBatch):
+                padded_batch.to(device)
         return batch
