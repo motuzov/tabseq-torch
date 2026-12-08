@@ -45,7 +45,7 @@ def test_att():
     assert actx.shape == torch.Size([3, 4])
 
 
-def test_att_bedir():
+def test_att_bidir():
     batch = 3
     i_size = 10
     sl = 5
