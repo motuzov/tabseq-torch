@@ -97,7 +97,7 @@ def collate_padded_pair_batch_fn(
         for i in range(2):
             pair_padded_batch[i].add_group_tensors(pair_group_tensors[i])
     for i in range(2):
-        pair_padded_batch[i].add_group_tensors(pair_group_tensors[i])
+        pair_padded_batch[i].pad_column_sequences()
 
     return pair_padded_batch
 
