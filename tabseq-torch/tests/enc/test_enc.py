@@ -6,6 +6,7 @@ from tabseq_torch.dl import (
     PaddedTabBatch,
     cat_embedding_params,
     collate_padded_batch_fn,
+    collate_padded_pair_batch_fn,
 )
 from tabseq_torch.dl.padded_batch import GroupTensors
 from tabseq_torch.dl.tb_dataset import TbDataset
@@ -66,7 +67,9 @@ def test_encoders(
     num_input_dim = len(padded_batch._type_columns[ColumnType.NUM])
     NumColumnsEncoder(num_dim=num_input_dim)
     embedding_dims = dataset.embedding_dims_template(embedding_dim=4)
-    cat_enc = CatColumnsEncoder(params=cat_embedding_params(embedding_dims, catnum))
+    cat_enc = CatColumnsEncoder(
+        params=cat_embedding_params(catnum=catnum, col_embedding_dims=embedding_dims)
+    )
     num_enc = NumColumnsEncoder(len(dataset.get_columns_by_type(ColumnType.NUM)))
 
     cat_inputs = cat_enc(padded_batch)
