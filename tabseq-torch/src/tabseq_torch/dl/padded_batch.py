@@ -6,7 +6,7 @@ from torch import Tensor, device, long, tensor
 from torch.nn.utils.rnn import pad_sequence
 
 from tabseq_torch.dl.gdata import GroupTensors
-from tabseq_torch.dl.tb_dataset import ColumnsByType, ColumnType
+from tabseq_torch.dl.tb_dataset import TypeColumns, ColumnType
 
 type Batch = Annotated[Tensor, "2D"]
 type PairBatch = Annotated[tuple[Tensor, Tensor], "2D pairs"]
@@ -22,7 +22,7 @@ class PaddedTabBatch:
     to the length of the longest group in the batch.
     """
 
-    def __init__(self, batch_size: int, type_columns: ColumnsByType):
+    def __init__(self, batch_size: int, type_columns: TypeColumns):
         # save lengths befor padding
         self._batch_size = batch_size
         self._type_columns = type_columns

@@ -16,7 +16,7 @@ class ColumnType(Enum):
     TARGET = 3
 
 
-type ColumnsByType = dict[ColumnType, list[str]]
+type TypeColumns = dict[ColumnType, list[str]]
 
 # 1D Tensor torch.tensor([1, 3, 7])
 type ColTensor = Annotated[Tensor, "1D"]

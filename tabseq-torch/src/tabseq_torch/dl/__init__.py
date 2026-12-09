@@ -44,6 +44,6 @@ from tabseq_torch.dl.padded_batch import (
 from tabseq_torch.dl.padded_batch import (
     dummy_collate_fn as dummy_collate_fn,
 )
-from tabseq_torch.dl.tb_dataset import ColumnsByType as ColumnsByType
+from tabseq_torch.dl.tb_dataset import TypeColumns as TypeColumns
 from tabseq_torch.dl.tb_dataset import ColumnType as ColumnType
 from tabseq_torch.dl.tb_dataset import TbDataset as TbDataset

@@ -4,7 +4,7 @@ from torchmetrics.classification import MulticlassAccuracy
 
 from tabseq_torch.dl import (
     CatColEmbeddingParams,
-    ColumnsByType,
+    TypeColumns,
     ColumnType,
     PaddedTabBatch,
 )
@@ -18,7 +18,7 @@ class LitMulticlassTabLSTM(L.LightningModule):
         cat_enc_params: dict[str, CatColEmbeddingParams],
         h_size,
         num_classes,
-        columns_by_type: ColumnsByType,
+        columns_by_type: TypeColumns,
         num_layers: int,
         lr=1e-3,
         weight_decay_rate=0.001,

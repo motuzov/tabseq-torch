@@ -6,7 +6,7 @@ import torch
 
 from tabseq_torch.dl import (
     CatColEmbeddingParams,
-    ColumnsByType,
+    TypeColumns,
     ColumnType,
     PaddedTabBatch,
 )
@@ -30,7 +30,7 @@ class LitContrastiveLSTM(L.LightningModule):
         self,
         cat_enc_params: dict[str, CatColEmbeddingParams],
         h_size: int,
-        columns_by_type: ColumnsByType,
+        columns_by_type: TypeColumns,
         bidirectional: bool,
         pooling_type: PoolingType,
         attention: bool = False,

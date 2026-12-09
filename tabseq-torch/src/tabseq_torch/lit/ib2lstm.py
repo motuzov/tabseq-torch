@@ -13,9 +13,9 @@ from torchmetrics.classification import (
 
 from tabseq_torch.dl import (
     CatColEmbeddingParams,
-    ColumnsByType,
     ColumnType,
     PaddedTabBatch,
+    TypeColumns,
 )
 from tabseq_torch.nn.lstm import Attention, PoolingType, TabLSTM
 from tabseq_torch.tab2sec import CatColumnsEncoder, NumColumnsEncoder, Tab2Seq
@@ -36,7 +36,7 @@ class LitImbBinTabLSTM(L.LightningModule):
         self,
         cat_enc_params: dict[str, CatColEmbeddingParams],
         h_size: int,
-        columns_by_type: ColumnsByType,
+        type_columns: TypeColumns,
         bidirectional: bool,
         pooling_type: PoolingType,
         attention: bool = False,
@@ -52,9 +52,9 @@ class LitImbBinTabLSTM(L.LightningModule):
             encoders=torch.nn.ModuleList([CatColumnsEncoder(cat_enc_params)])
         )
         self.save_hyperparameters()
-        if ColumnType.NUM in columns_by_type:
+        if ColumnType.NUM in type_columns:
             self.tab2sec.encoders.append(
-                NumColumnsEncoder(num_dim=len(columns_by_type[ColumnType.NUM]))
+                NumColumnsEncoder(num_dim=len(type_columns[ColumnType.NUM]))
             )
 
         self.b_lstm = TabLSTM(

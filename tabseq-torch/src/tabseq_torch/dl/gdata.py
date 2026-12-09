@@ -1,6 +1,6 @@
 from collections.abc import Hashable, Iterator
 
-from tabseq_torch.dl.types import ColTensor, ColumnsByType
+from tabseq_torch.dl.types import ColTensor, TypeColumns
 
 
 class GroupTensors:
@@ -14,7 +14,7 @@ class GroupTensors:
     def __init__(
         self,
         column_tensor: dict[Hashable, ColTensor],
-        type_columns: ColumnsByType,
+        type_columns: TypeColumns,
         gid: int,
         target: int | None = None,
     ):
@@ -42,5 +42,5 @@ class GroupTensors:
         return self._target
 
     @property
-    def type_columns(self) -> ColumnsByType:
+    def type_columns(self) -> TypeColumns:
         return self._type_columns

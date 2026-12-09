@@ -6,9 +6,9 @@ from tabseq_torch.dl.gdata import GroupTensors
 from tabseq_torch.dl.types import (
     ColTensor,
     ColumnGroupItems,
-    ColumnsByType,
     ColumnType,
     TbGroupItems,
+    TypeColumns,
 )
 
 
@@ -20,7 +20,7 @@ class TbDataset:
 
     def __init__(self) -> None:
         self._column2type: dict[str, ColumnType] = {}
-        self._type_columns: ColumnsByType = {}
+        self._type_columns: TypeColumns = {}
         self.target_column = ""
 
     @property
@@ -30,6 +30,10 @@ class TbDataset:
     @property
     def num_columns(self) -> list[str]:
         return self._type_columns.get(ColumnType.NUM, [])
+
+    @property
+    def num_dim(self) -> int:
+        return len(self.num_columns)
 
     @property
     def cat_columns(self) -> list[str]:
@@ -44,7 +48,7 @@ class TbDataset:
         )
 
     @property
-    def type_columns(self) -> ColumnsByType:
+    def type_columns(self) -> TypeColumns:
         return self._type_columns
 
     def update_type_columns(self, column_type: ColumnType, columns: list[str]):

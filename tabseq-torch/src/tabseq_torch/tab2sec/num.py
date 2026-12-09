@@ -6,6 +6,9 @@ from tabseq_torch.tab2sec import Encoder
 
 class NumColumnsEncoder(Encoder):
     def __init__(self, num_dim: int) -> None:
+        """
+        num_dim: numerical features size
+        """
         super().__init__()
         self.num_dim: int = num_dim
 
