@@ -13,6 +13,7 @@ def create_lzdataset(
     num_columns: tuple[str],
     groupby: str,
     target_column: str,
+    gen_pairs=False,
     chunk_reader: ChunkReaderNames = "DDChunkReader",
     num_chunk_per_worker=10,
     colset_name="all",
@@ -29,7 +30,7 @@ def create_lzdataset(
         case "_":
             raise ValueError("wrong chunk reader")
 
-    lazy_dataset = LazyDataset(chunk_reader=chunk_reader)
+    lazy_dataset = LazyDataset(chunk_reader=chunk_reader, gen_pairs=gen_pairs)
     lazy_dataset.set_catdata(
         data_path=dc.cat(colset_name=colset_name),
         columns_to_select=list(cat_columns),
