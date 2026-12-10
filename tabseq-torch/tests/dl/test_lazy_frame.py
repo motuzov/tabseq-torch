@@ -342,4 +342,5 @@ def test_lazy_pair_dataset_init(
         size += len(gd1)
         if gd1.gid == app_id:
             target = gd1.target
-    assert True
+        assert isinstance(gd1, GroupTensors)
+        assert isinstance(gd2, GroupTensors)

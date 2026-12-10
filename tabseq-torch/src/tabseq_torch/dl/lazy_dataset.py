@@ -265,11 +265,22 @@ class LazyDataset(TbDataset, IterableDataset):
     def __len__(self):
         return self._len
 
+    def _create_pair(
+        self, gt1: GroupTensors, gid2: int
+    ) -> tuple[GroupTensors, GroupTensors] | None:
+        group_items = self._chunk_reader.get_group_items(gid2, aug=True)
+        if not group_items:
+            return None
+        return (
+            gt1,
+            self.create_group_data(group_items=group_items, gid=gid2),
+        )
+
     def __iter__(self):
         for chunk_id in self._chunk_reader:
             self._chunk_reader.materialize(chunk_id)
             gids = self._chunk_reader.gids
-            pairs: tuple[GroupTensors, GroupTensors] = []
+            pairs: list[tuple[GroupTensors, GroupTensors]] = []
             num_positive = 5
             num_neg = 10
             for gid in random.sample(gids, len(gids)):
@@ -278,15 +289,17 @@ class LazyDataset(TbDataset, IterableDataset):
                 )
                 if self._gen_pairs:
                     for _ in range(num_positive):
-                        pairs.append(
-                            (gt, self._chunk_reader.get_group_items(gid, aug=True))
-                        )
+                        pair = self._create_pair(gt, gid)
+                        if pair is None:
+                            continue
+                        pairs.append(pair)
                     for gid_ in random.choices(gids, k=num_neg):
                         if gid_ == gid:
                             continue
-                        pairs.append(
-                            (gt, self._chunk_reader.get_group_items(gid_, aug=True))
-                        )
+                        pair = self._create_pair(gt, gid)
+                        if pair is None:
+                            continue
+                        pairs.append(pair)
                 else:
                     yield gt
             if self._gen_pairs:
