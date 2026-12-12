@@ -8,7 +8,7 @@ from tabseq_torch.dl import (
     ColumnType,
     PaddedTabBatch,
 )
-from tabseq_torch.nn.lstm import PoolingType, TabLSTM
+from tabseq_torch.nn.lstm import ContextAwarenessType, TabLSTM
 from tabseq_torch.tab2sec import CatColumnsEncoder, Encoder, NumColumnsEncoder, Tab2Seq
 
 
@@ -22,7 +22,6 @@ class LitMulticlassTabLSTM(L.LightningModule):
         num_layers: int,
         lr=1e-3,
         weight_decay_rate=0.001,
-        attention=True,
     ):
         super().__init__()
         self._weight_decay_rate = weight_decay_rate
@@ -37,8 +36,7 @@ class LitMulticlassTabLSTM(L.LightningModule):
             input_size=self.tab2sec.output_size,
             h_size=h_size,
             num_classes=num_classes,
-            pooling_type=PoolingType.LAST,
-            attention=attention,
+            context_awareness=ContextAwarenessType.LAST,
             num_layers=num_layers,
         )
         self.loss = torch.nn.CrossEntropyLoss()

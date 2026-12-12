@@ -74,12 +74,12 @@ def test_encoders(
 
     cat_inputs = cat_enc(padded_batch)
     num_imputs = num_enc(padded_batch)
-    inmputs = torch.cat([cat_inputs, num_imputs], 2)
+    inputs = torch.cat([cat_inputs, num_imputs], 2)
     with capsys.disabled():
         print("cat inputs")
         print(cat_inputs)
         print("num inputs")
         print(num_imputs)
         print("rnn inputs")
-        print(inmputs)
+        print(inputs)
     assert True

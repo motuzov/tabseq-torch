@@ -115,7 +115,7 @@ model = LitMulticlassTabLSTM(
 )
 ```
 
-`LitMulticlassTabLSTM` uses attention pooling by default (`attention=True`)
+`LitMulticlassTabLSTM` uses attention by default (`context_awareness=ContextAwarenessType.ATT`)
 and AdamW with `weight_decay_rate=0.001`. It always includes a categorical
 encoder and adds a numeric encoder when the dataset has numeric columns.
 
@@ -143,7 +143,7 @@ Use the lower-level components when a Lightning training loop is not needed:
 
 ```python
 from tabseq_torch.tab2sec import CatColumnsEncoder, NumColumnsEncoder, Tab2Seq
-from tabseq_torch.nn import TabLSTM, PoolingType
+from tabseq_torch.nn import TabLSTM, ContextAwarenessType
 
 tab_to_sequence = Tab2Seq(
     [
@@ -156,7 +156,7 @@ classifier = TabLSTM(
     input_size=tab_to_sequence.output_size,
     h_size=64,
     num_classes=dataset.num_classes,
-    pooling_type=PoolingType.LAST,
+    context_awareness=ContextAwarenessType.LAST,
 )
 
 batch = next(iter(loader))
@@ -171,9 +171,9 @@ encoder outputs along the feature dimension, giving
 
 `TabLSTM` options:
 
-- `pooling_type`: `PoolingType.LAST` (last hidden state) or `PoolingType.AVG`
+- `context_awareness`: `ContextAwarenessType.LAST` (last hidden state) or `ContextAwarenessType.AVG`
   (the default; mean of all hidden states concatenated with the last one).
-- `attention=True` replaces pooling with a learned attention-weighted sum over
+- `context_awareness = ContextAwarenessType.ATT` replaces pooling with a learned attention-weighted sum over
   time steps.
 - `num_layers` and `bidirectional` are passed to `torch.nn.LSTM`.
 
@@ -195,15 +195,14 @@ at the end of each validation epoch, so it needs a `TensorBoardLogger`.
 import lightning as L
 from lightning.pytorch.loggers import TensorBoardLogger
 from tabseq_torch.lit import LitImbBinTabLSTM, LogPRMethod
-from tabseq_torch.nn import PoolingType
+from tabseq_torch.nn import ContextAwarenessType
 
 model = LitImbBinTabLSTM(
     cat_enc_params=embedding_params,
     h_size=64,
     columns_by_type=dataset.type_columns,
     bidirectional=False,
-    pooling_type=PoolingType.AVG,
-    attention=False,
+    context_awareness=ContextAwarenessType.AVG,
     pos_weight=10.0,
     lr=1e-3,
     num_layers=1,

@@ -1,5 +1,5 @@
 from tabseq_torch.nn.lstm import (
     TabLSTM as TabLSTM,
-    PoolingType as PoolingType,
+    ContextAwarenessType as ContextAwarenessType,
     Attention as Attention,
 )

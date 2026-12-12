@@ -7,5 +7,5 @@ from tabseq_torch.lit.ib2lstm import (
 from tabseq_torch.lit.lstm import LitMulticlassTabLSTM as LitMulticlassTabLSTM
 from tabseq_torch.lit.training_catalog import TrainingCatalog as TrainingCatalog
 from tabseq_torch.nn.lstm import (
-    PoolingType as PoolingType,
+    ContextAwarenessType as ContextAwarenessType,
 )

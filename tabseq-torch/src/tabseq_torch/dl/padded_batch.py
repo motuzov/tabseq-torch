@@ -27,14 +27,15 @@ class PaddedTabBatch:
         self._batch_size = batch_size
         self._type_columns = type_columns
 
-        self.lengths: list[int] = []
+        self.lengths: Tensor | None = None
+        self._lengths: list[int] = []
         self.column_padded_sequences: dict[Hashable, Batch] = defaultdict(Tensor)
         self._targets = []
         self.targets: Tensor | None = None
         self._column_sequences = defaultdict(list)
 
     def add_group_tensors(self, group_tensors: GroupTensors):
-        self.lengths.append(len(group_tensors))
+        self._lengths.append(len(group_tensors))
         if group_tensors.target is not None:
             self._targets.append(group_tensors.target)
         for column in group_tensors:
@@ -42,11 +43,12 @@ class PaddedTabBatch:
 
     def pad_column_sequences(self):
         self.targets = tensor(self._targets, dtype=long)
+        self.lengths = tensor(self._lengths)
         for column in self._column_sequences:
             self.column_padded_sequences[column] = pad_sequence(
                 sequences=self._column_sequences[column],
                 batch_first=True,
-                padding_value=0,
+                padding_value=0.0,
             )
 
     def __getitem__(self, column: Hashable) -> Tensor:
@@ -59,12 +61,17 @@ class PaddedTabBatch:
         return iter(self._type_columns[column_type])
 
     def to(self, device: device):
+        """
+        Integration with pytorch lighting: transfer_batch_to_device call the method
+        Every class derived from L.LightningModule in the lit module of the library must implement transfer_batch_to_device and call this method
+        """
         self.column_padded_sequences = {
             column: batches.to(device=device)
             for column, batches in self.column_padded_sequences.items()
         }
         if self.targets is not None:
             self.targets = self.targets.to(device=device)
+        self.lengths = self.lengths.to(device=device)
 
 
 def collate_padded_batch_fn(batch_groups: list[GroupTensors]) -> PaddedTabBatch:
