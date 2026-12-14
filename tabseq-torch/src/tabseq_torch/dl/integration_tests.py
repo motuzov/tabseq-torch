@@ -23,7 +23,7 @@ def ds_memory_usage_tx(
     num_columns_to_select: list[str],
     groupby: str,
     target_column: str,
-    dryrun: bool = True,
+    dryrun: bool = False,
     read_groups=True,
     setname="test",
 ) -> int:
@@ -35,7 +35,7 @@ def ds_memory_usage_tx(
         num_groups=num_grous,
         memlimit_gb=memlimit_gb,
     )
-    lazy_dataset = LazyDataset(chunk_reader=chunk_reader)
+    lazy_dataset = LazyDataset(chunk_reader=chunk_reader, dryrun=dryrun)
     lazy_dataset.set_catdata(
         data_path=tx_dc.cat(setname),
         columns_to_select=cat_columns_to_select,
@@ -49,7 +49,6 @@ def ds_memory_usage_tx(
         lazy_dataset=lazy_dataset,
         num_chunk_per_worker=num_chunk_per_worker,
         memlimit_gb=memlimit_gb,
-        dryrun=dryrun,
         read_groups=read_groups,
     )
 

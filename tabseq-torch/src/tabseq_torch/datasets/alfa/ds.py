@@ -11,7 +11,9 @@ def create_lzdataset(
     chunk_reader: ChunkReaderNames = "DDChunkReader",
     num_chunk_per_worker=10,
     colset_name="all",
+    gen_pairs=False,
     num_columns=meta.num_columns,
+    dryrun=False,
 ) -> LazyDataset:
 
     return create(
@@ -20,7 +22,9 @@ def create_lzdataset(
         num_columns=num_columns,
         groupby=meta.groupby,
         target_column=meta.target_column,
+        gen_pairs=gen_pairs,
         chunk_reader=chunk_reader,
         num_chunk_per_worker=num_chunk_per_worker,
         colset_name=colset_name,
+        dryrun=dryrun,
     )

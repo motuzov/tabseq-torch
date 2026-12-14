@@ -67,6 +67,8 @@ class TbDataset:
         target = None
         if self.target_column:
             target = group_items[self.target_column]
+            if isinstance(target, list):
+                target = target[0]
             # del group_items[self.target_column]
         return GroupTensors(
             column_tensor={

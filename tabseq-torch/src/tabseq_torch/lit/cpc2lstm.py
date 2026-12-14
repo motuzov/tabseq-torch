@@ -30,14 +30,11 @@ class LitContrastiveLSTM(L.LightningModule):
         self,
         cat_enc_params: dict[str, CatColEmbeddingParams],
         h_size: int,
-        columns_by_type: TypeColumns,
+        type_columns: TypeColumns,
         bidirectional: bool,
         context_awareness: ContextAwarenessType,
-        attention: bool = False,
-        pos_weight: float | None = None,
         lr: float = 1e-3,
         num_layers: int = 1,
-        log_pr_with: LogPRMethod = LogPRMethod.add_pr_curve,
         opt_type: OptType = OptType.ADAM,
     ):
         super().__init__()
@@ -46,9 +43,9 @@ class LitContrastiveLSTM(L.LightningModule):
             encoders=torch.nn.ModuleList([CatColumnsEncoder(cat_enc_params)])
         )
         self.save_hyperparameters()
-        if ColumnType.NUM in columns_by_type:
+        if ColumnType.NUM in type_columns:
             self.tab2sec.encoders.append(
-                NumColumnsEncoder(num_dim=len(columns_by_type[ColumnType.NUM]))
+                NumColumnsEncoder(num_dim=len(type_columns[ColumnType.NUM]))
             )
 
         self.lstm = TabLSTM(
@@ -65,19 +62,21 @@ class LitContrastiveLSTM(L.LightningModule):
         self.lr = lr
 
         self._validation_step_num_batchs_checksum = 0
-        self.log_pr_with: LogPRMethod = log_pr_with
 
     def _forward(
-        self, batch: tuple[PaddedTabBatch, PaddedTabBatch]
+        self, pair_batchs: tuple[PaddedTabBatch, PaddedTabBatch]
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        h1 = self.lstm(self.tab2sec(batch[0]), batch.lengths).squeeze(-1)
-        h2 = self.lstm(self.tab2sec(batch[1]), batch.lengths).squeeze(-1)
+        b1, b2 = pair_batchs
+        h1 = self.lstm(self.tab2sec(b1), b1.lengths).squeeze(-1)
+        h2 = self.lstm(self.tab2sec(b2), b2.lengths).squeeze(-1)
         return h1, h2
 
-    def training_step(self, batch: tuple[PaddedTabBatch, PaddedTabBatch], batch_idx):
-        h1, h2 = self._forward(batch)
-        loss = self.loss(h1, h2, batch.targets)
-        batch_size = len(batch)
+    def training_step(
+        self, pair_batchs: tuple[PaddedTabBatch, PaddedTabBatch], batch_idx
+    ):
+        h1, h2 = self._forward(pair_batchs)
+        loss = self.loss(h1, h2, pair_batchs[0].targets)
+        batch_size = len(pair_batchs)
         self.log(
             "ContrastiveLoss",
             loss,

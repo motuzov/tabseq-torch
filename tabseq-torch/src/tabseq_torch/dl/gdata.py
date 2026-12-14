@@ -23,6 +23,7 @@ class GroupTensors:
         self.column_tensor: dict[Hashable, ColTensor] = column_tensor
         self._target: int | None = target
         # The group's tensors must be the same size.
+        self.cpc_is_positive: int | None = None
         self._sec_len = len(self.column_tensor[next(iter(self.column_tensor.keys()))])
 
     def __getitem__(self, column_name: Hashable) -> ColTensor:

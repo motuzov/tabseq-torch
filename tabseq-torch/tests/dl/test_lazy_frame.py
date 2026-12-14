@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import polars as pl
 import pytest
+import torch
 from tabseq_torch.dl.chunk_reader import ChunkIdGenerator, DDChunkReader
 from tabseq_torch.dl.encoder import Cat2Code, CatNum, Encoder, make_cat2code, write_json
 from tabseq_torch.dl.lazy_dataset import (
@@ -15,6 +16,9 @@ from tabseq_torch.dl.lazy_dataset import (
 from tabseq_torch.dl.lazy_dataset_catalog import DataCatalog
 from tabseq_torch.dl.padded_batch import (
     GroupTensors,
+    PaddedTabBatch,
+    collate_padded_pair_batch_fn,
+    dummy_collate_fn,
 )
 
 
@@ -344,3 +348,27 @@ def test_lazy_pair_dataset_init(
             target = gd1.target
         assert isinstance(gd1, GroupTensors)
         assert isinstance(gd2, GroupTensors)
+
+
+def test_collate_padded_batch_fn(
+    create_test_data,
+    lazy_pair_dataset: LazyDataset,
+    src_tb_path,
+    dc: DataCatalog,
+    capsys,
+):
+    torch.manual_seed(0)
+    lazy_pair_dataset.set_numdata(data_path=src_tb_path, columns_to_select=["amnt"])
+    lazy_pair_dataset.set_targetmeta(data_path=dc.targets, target_column="flag")
+    lazy_pair_dataset.set_catdata(
+        data_path=src_tb_path, columns_to_select=["mcc"], catnum_json=dc.catnum_json
+    )
+    loader = torch.utils.data.DataLoader(
+        dataset=lazy_pair_dataset,
+        batch_size=2,
+        collate_fn=collate_padded_pair_batch_fn,
+        num_workers=0,
+    )
+    with capsys.disabled():
+        b1, b2 = next(iter(loader))
+    assert len(b1) == len(b2)

@@ -36,7 +36,9 @@ class PaddedTabBatch:
 
     def add_group_tensors(self, group_tensors: GroupTensors):
         self._lengths.append(len(group_tensors))
-        if group_tensors.target is not None:
+        if group_tensors.cpc_is_positive is not None:
+            self._targets.append(group_tensors.cpc_is_positive)
+        elif group_tensors.target is not None:
             self._targets.append(group_tensors.target)
         for column in group_tensors:
             self._column_sequences[column].append(group_tensors[column])
@@ -88,15 +90,16 @@ def collate_padded_batch_fn(batch_groups: list[GroupTensors]) -> PaddedTabBatch:
 def collate_padded_pair_batch_fn(
     batch_pair_groups: list[tuple[GroupTensors, GroupTensors]],
 ) -> tuple[PaddedTabBatch, PaddedTabBatch]:
-    first_group_tensors = batch_pair_groups[0][0]
+    type_columns = batch_pair_groups[0][0].type_columns
+    batch_size = len(batch_pair_groups)
     pair_padded_batch = (
         PaddedTabBatch(
-            batch_size=len(batch_pair_groups),
-            type_columns=first_group_tensors.type_columns,
+            batch_size=batch_size,
+            type_columns=type_columns,
         ),
         PaddedTabBatch(
-            batch_size=len(batch_pair_groups),
-            type_columns=first_group_tensors.type_columns,
+            batch_size=batch_size,
+            type_columns=type_columns,
         ),
     )
 

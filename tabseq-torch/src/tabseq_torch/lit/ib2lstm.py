@@ -39,7 +39,6 @@ class LitImbBinTabLSTM(L.LightningModule):
         type_columns: TypeColumns,
         bidirectional: bool,
         context_awareness: ContextAwarenessType,
-        attention: bool = False,
         pos_weight: float | None = None,
         lr: float = 1e-3,
         num_layers: int = 1,
@@ -192,7 +191,7 @@ class LitImbBinTabLSTM(L.LightningModule):
                     "scheduler": torch.optim.lr_scheduler.ReduceLROnPlateau(
                         optimizer, mode="min", factor=0.5, patience=2
                     ),
-                    "monitor": "train: bce_loss",
+                    "monitor": "train_bce_loss_epoch",
                     "interval": "epoch",
                 }
                 return {"optimizer": optimizer, "lr_scheduler": scheduler}

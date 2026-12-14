@@ -165,6 +165,7 @@ class LazyDataset(TbDataset, IterableDataset):
         self,
         chunk_reader: ChunkReader,
         gen_pairs=False,
+        dryrun=False,
     ) -> None:
         TbDataset.__init__(
             self,
@@ -182,6 +183,7 @@ class LazyDataset(TbDataset, IterableDataset):
         )
         self.targetmeta: TargetsMetadata | None = None
         self._gen_pairs = gen_pairs
+        self._dryrun = dryrun
 
     @property
     def chunk_reader(self) -> ChunkReader:
@@ -266,9 +268,10 @@ class LazyDataset(TbDataset, IterableDataset):
         return self._len
 
     def _create_pair(
-        self, gt1: GroupTensors, gid2: int
+        self, gt1: GroupTensors, gid2: int, is_positive: int = 0
     ) -> tuple[GroupTensors, GroupTensors] | None:
         group_items = self._chunk_reader.get_group_items(gid2, aug=True)
+        gt1.cpc_is_positive = is_positive
         if not group_items:
             return None
         return (
@@ -289,14 +292,14 @@ class LazyDataset(TbDataset, IterableDataset):
                 )
                 if self._gen_pairs:
                     for _ in range(num_positive):
-                        pair = self._create_pair(gt, gid)
+                        pair = self._create_pair(gt, gid, is_positive=1)
                         if pair is None:
                             continue
                         pairs.append(pair)
                     for gid_ in random.choices(gids, k=num_neg):
                         if gid_ == gid:
                             continue
-                        pair = self._create_pair(gt, gid)
+                        pair = self._create_pair(gt, gid, is_positive=0)
                         if pair is None:
                             continue
                         pairs.append(pair)
@@ -305,6 +308,8 @@ class LazyDataset(TbDataset, IterableDataset):
             if self._gen_pairs:
                 random.shuffle(pairs)
                 yield from pairs
+            if self._dryrun:
+                break
 
     @property
     def num_classes(self) -> int:
@@ -349,7 +354,6 @@ def ds_memory_usage(
     lazy_dataset: LazyDataset,
     num_chunk_per_worker: int,
     memlimit_gb: float,
-    dryrun: bool = True,
     read_groups=True,
 ) -> int:
     chunk_reader: DDChunkReader = cast(DDChunkReader, lazy_dataset.chunk_reader)
@@ -367,8 +371,7 @@ def ds_memory_usage(
                     gid=gidx,
                 )
                 n_rows += len(gd)
-        if dryrun:
-            break
+
     print(f"num rows: {n_rows}")
     return n_rows
 
