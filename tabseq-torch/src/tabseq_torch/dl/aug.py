@@ -4,9 +4,8 @@ import numpy as np
 import pandas as pd
 
 
-def random_slice(df: pd.DataFrame, seed=None):
+def random_slice(df: pd.DataFrame, seed=None, min_len=7):
     rng = np.random.default_rng(seed)
-    min_len = 3
     end = len(df)
     if end - min_len < 1:
         return pd.DataFrame()
