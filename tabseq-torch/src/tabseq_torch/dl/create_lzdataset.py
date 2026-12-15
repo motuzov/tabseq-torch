@@ -12,7 +12,7 @@ def create_lzdataset(
     cat_columns: tuple[str],
     num_columns: tuple[str],
     groupby: str,
-    target_column: str,
+    target_column: str | None = None,
     gen_pairs=False,
     chunk_reader: ChunkReaderNames = "DDChunkReader",
     num_chunk_per_worker=10,
@@ -41,5 +41,6 @@ def create_lzdataset(
         data_path=dc.num,
         columns_to_select=list(num_columns),
     )
-    lazy_dataset.set_targetmeta(dc.targets, target_column=target_column)
+    if target_column is not None:
+        lazy_dataset.set_targetmeta(dc.targets, target_column=target_column)
     return lazy_dataset
