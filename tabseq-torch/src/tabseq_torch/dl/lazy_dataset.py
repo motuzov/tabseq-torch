@@ -189,6 +189,9 @@ class LazyDataset(TbDataset, IterableDataset):
     def chunk_reader(self) -> ChunkReader:
         return self._chunk_reader
 
+    def set_aug_min_len(self, aug_max_len):
+        self.chunk_reader.aug_max_len = aug_max_len
+
     def set_data_source(
         self,
         meta: TbMetadata,
@@ -284,8 +287,8 @@ class LazyDataset(TbDataset, IterableDataset):
             self._chunk_reader.materialize(chunk_id)
             gids = self._chunk_reader.gids
             pairs: list[tuple[GroupTensors, GroupTensors]] = []
-            num_positive = 5
-            num_neg = 10
+            num_positive = 3
+            num_neg = 3
             for gid in random.sample(gids, len(gids)):
                 gt: GroupTensors = self.create_group_data(
                     group_items=self._chunk_reader.get_group_items(gid), gid=gid
@@ -360,6 +363,8 @@ def ds_memory_usage(
     chunk_reader._num_chunk_per_worker = num_chunk_per_worker
     chunk_reader._memlimit_gb = memlimit_gb
     n_rows = 0
+    max_len = 0
+    max_lens = []
     for chunk_id in chunk_reader:
         chunk_reader.materialize(chunk_id)
         chunk_reader.print_meme_usage()
@@ -370,9 +375,14 @@ def ds_memory_usage(
                     group_items=chunk_reader.get_group_items(gidx),
                     gid=gidx,
                 )
-                n_rows += len(gd)
+                l = len(gd)
+                n_rows += l
+                max_len = max(max_len, l)
+                max_lens.append(max_len)
 
     print(f"num rows: {n_rows}")
+    print(f"max seq len: {max_len}")
+    print(f"mean batch max seq len: {sum(max_lens) / len(max_lens)}")
     return n_rows
 
 

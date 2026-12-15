@@ -22,6 +22,7 @@ class TbDataset:
         self._column2type: dict[str, ColumnType] = {}
         self._type_columns: TypeColumns = {}
         self.target_column = ""
+        self.max_seq_len = 700
 
     @property
     def num_classes(self) -> int:
@@ -66,10 +67,11 @@ class TbDataset:
     def create_group_data(self, group_items: TbGroupItems, gid) -> GroupTensors:
         target = None
         if self.target_column:
-            target = group_items[self.target_column]
+            target = group_items.pop(self.target_column, None)
             if isinstance(target, list):
                 target = target[0]
             # del group_items[self.target_column]
+        group_items = {k: v[: self.max_seq_len] for k, v in group_items.items()}
         return GroupTensors(
             column_tensor={
                 column: self._items2tensor(group_items[column], cast(str, column))

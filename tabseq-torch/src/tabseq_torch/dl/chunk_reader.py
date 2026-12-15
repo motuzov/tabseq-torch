@@ -146,6 +146,7 @@ class DDChunkReader(ChunkReader):
         self._chunk_dfs: list[pd.DataFrame] = []
         self.df_targets_chunk: pd.DataFrame = pd.DataFrame()
         self.memunit: MemUnit = MemUnit.MB
+        self.aug_max_len = 7
 
     def add_chunk_info(
         self,
@@ -250,7 +251,9 @@ class DDChunkReader(ChunkReader):
             gdf = df.loc[gidx]
             group_items |= gdf.to_dict()
         if aug:
-            group_items = random_slice(pd.DataFrame(group_items)).to_dict(orient="list")
+            group_items = random_slice(
+                pd.DataFrame(group_items), min_len=self.aug_max_len
+            ).to_dict(orient="list")
         return group_items
 
     def set_groups_filter(

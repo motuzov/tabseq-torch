@@ -36,6 +36,7 @@ def ds_memory_usage_tx(
         memlimit_gb=memlimit_gb,
     )
     lazy_dataset = LazyDataset(chunk_reader=chunk_reader, dryrun=dryrun)
+    lazy_dataset.max_seq_len = 1000
     lazy_dataset.set_catdata(
         data_path=tx_dc.cat(setname),
         columns_to_select=cat_columns_to_select,

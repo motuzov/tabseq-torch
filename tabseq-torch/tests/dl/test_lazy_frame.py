@@ -363,6 +363,7 @@ def test_collate_padded_batch_fn(
     lazy_pair_dataset.set_catdata(
         data_path=src_tb_path, columns_to_select=["mcc"], catnum_json=dc.catnum_json
     )
+    lazy_pair_dataset.set_aug_min_len(3)
     loader = torch.utils.data.DataLoader(
         dataset=lazy_pair_dataset,
         batch_size=2,
