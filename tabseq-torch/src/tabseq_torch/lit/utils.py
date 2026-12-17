@@ -39,5 +39,16 @@ class CkptMng:
         for ckpt_path in Path(self.checkpoints_dir).iterdir():
             print(ckpt_path.stem)
 
-    def ckpt_path(self, filename: str) -> str:
-        return f"{self.checkpoints_dir}/{filename}.ckpt"
+    def ckpt_path(self, filename: str | None = None) -> str | None:
+        max_step = 0
+        if filename is None:
+            for p in Path(self.checkpoints_dir).iterdir():
+                filename_ = p.stem
+                step = int(filename_.split("step=")[1])
+                if max_step < step:
+                    filename = filename_
+                    max_step = step
+        ckpt_path_ = f"{self.checkpoints_dir}/{filename}.ckpt"
+        if not Path(ckpt_path_).exists():
+            return None
+        return ckpt_path_
