@@ -86,16 +86,21 @@ class AttentionPooling(nn.Module):
         super().__init__()
         # Linear layer to calculate attention scores
         self._out_featurs = h_size * (2 if bidirectional else 1)
+        self.proj = nn.Linear(self._out_featurs, self._out_featurs)
         self.s = nn.Linear(in_features=self._out_featurs, out_features=1)
         self.a: torch.Tensor
 
     def forward(self, h_n: torch.Tensor, lengths: torch.Tensor | None = None):
-        s = self.s(h_n)
+        s = self.s(torch.tanh(self.proj(h_n)))
         if lengths is not None:
             mask = _valid_steps_mask(lengths, h_n.size(1))
             s = s.masked_fill(~mask[..., None], float("-inf"))
+        s = s.squeeze(-1)
         self.a = F.softmax(s, dim=1)
-        return torch.sum(self.a * h_n, dim=1)
+        # pooled_h_n = torch.sum(self.a * h_n, dim=1)
+        pooled_h_n = torch.bmm(self.a.unsqueeze(1), h_n).squeeze(1)  # (B, D)
+
+        return pooled_h_n
 
     @property
     def out_featurs(self) -> int:
