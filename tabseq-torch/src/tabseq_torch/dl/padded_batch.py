@@ -31,11 +31,13 @@ class PaddedTabBatch:
         self._lengths: list[int] = []
         self.column_padded_sequences: dict[Hashable, Batch] = defaultdict(Tensor)
         self._targets = []
+        self._gids = []
         self.targets: Tensor | None = None
         self._column_sequences = defaultdict(list)
 
     def add_group_tensors(self, group_tensors: GroupTensors):
         self._lengths.append(len(group_tensors))
+        self._gids.append(group_tensors.gid)
         if group_tensors.cpc_is_positive is not None:
             self._targets.append(group_tensors.cpc_is_positive)
         elif group_tensors.target is not None:
