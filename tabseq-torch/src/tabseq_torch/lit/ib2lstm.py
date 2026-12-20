@@ -64,7 +64,6 @@ class LitImbBinTabLSTM(L.LightningModule):
         self.b_lstm = LSTMWithPooling(
             input_size=self.tab2sec.output_size,
             h_size=h_size,
-            num_classes=1,
             pooling_type=pooling_type,
             bidirectional=bidirectional,
             num_layers=num_layers,
