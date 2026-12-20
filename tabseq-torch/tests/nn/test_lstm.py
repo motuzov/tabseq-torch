@@ -1,4 +1,4 @@
-"""TabLSTM unit test
+"""LSTMWithPooling unit test
 The tests flow(logic):
     1. test the module with non-padded batchs
     2. compare non-padded one-row outputs with padded batch outputs
@@ -8,7 +8,7 @@ The tests flow(logic):
 import pytest
 import torch
 from torch.nn.utils.rnn import pad_sequence, pack_padded_sequence, pad_packed_sequence
-from tabseq_torch.nn import TabLSTM, ContextAwarenessType, Attention
+from tabseq_torch.nn import LSTMWithPooling, PoolingType, AttentionPooling
 from tabseq_torch.dl.types import ColTensor
 
 
@@ -25,14 +25,13 @@ def _model(
     bidirectional,
     input_size=6,
     h_size=5,
-    num_classes=3,
+    output_size=3,
 ):
     torch.manual_seed(0)
-    model = TabLSTM(
+    model = LSTMWithPooling(
         input_size=input_size,
         h_size=h_size,
-        num_classes=num_classes,
-        context_awareness=context_awareness,
+        pooling_type=context_awareness,
         bidirectional=bidirectional,
         num_layers=2,
     )
@@ -41,29 +40,27 @@ def _model(
 
 @pytest.mark.parametrize("bidirectional", [False, True])
 @pytest.mark.parametrize("attention", [False, True])
-def test_TabLSTM(bidirectional, attention):
+def test_LSTMWithPooling(bidirectional, attention):
     """
     non-padded batchs step:
     The test pass lengths = None  in forward to test the module with a non-padded batch
     """
     input_size = 128
     h_size = 64
-    num_classes = 2
     seq_len = 50
     batch_size = 30
 
     inputs = torch.ones(batch_size, seq_len, input_size)
 
-    lstm = TabLSTM(
+    lstm = LSTMWithPooling(
         input_size=input_size,
         h_size=h_size,
-        num_classes=num_classes,
         bidirectional=bidirectional,
         num_layers=1,
     )
 
     outputs = lstm(inputs, lengths=None)
-    assert outputs.shape == (batch_size, num_classes)
+    assert outputs.shape == (batch_size, lstm.h_size)
 
 
 def test_att():
@@ -77,7 +74,7 @@ def test_att():
         input_size=i_size, hidden_size=h_size, num_layers=num_layers, batch_first=True
     )
     ho_t, _ = lstm(in_)
-    att = Attention(h_size=h_size, bidirectional=False)
+    att = AttentionPooling(h_size=h_size, bidirectional=False)
     actx = att(ho_t)
     assert actx.shape == torch.Size([3, 4])
 
@@ -93,7 +90,7 @@ def test_att_with_bidir_lstm():
     batch = torch.rand(batch_size, sl, i_size)
     num_layers = 2
     bidirectional = True
-    # the flow under the hood of TabLSTM
+    # the flow under the hood of LSTMWithPooling
     torch.manual_seed(0)
     lstm_bd = torch.nn.LSTM(
         input_size=i_size,
@@ -108,18 +105,18 @@ def test_att_with_bidir_lstm():
     # At each time step, the forward and backward hidden states are concatenated along the last dimension
     assert lstm_h_t.shape == torch.Size([3, 5, 8])  # B x L x 2*H
     assert lstm_h_t.shape[-1] == 2 * h_size
-    att = Attention(h_size=h_size, bidirectional=bidirectional)
+    att = AttentionPooling(h_size=h_size, bidirectional=bidirectional)
     expected_ho_t = att(lstm_h_t)
     assert att.out_featurs == h_size * 2
     assert expected_ho_t.shape == torch.Size([3, 8])  # B x 2*H
 
     # setting num_classes=0 switching of the h2o(h) linear layer
     tab_lstm_bd = _model(
-        context_awareness=ContextAwarenessType.ATT,
+        context_awareness=PoolingType.ATT,
         bidirectional=True,
         input_size=i_size,
         h_size=h_size,
-        num_classes=0,
+        output_size=0,
     )
     tab_lstm_ho_t = tab_lstm_bd(batch)
     torch.testing.assert_close(tab_lstm_ho_t, expected_ho_t.squeeze(0))
@@ -127,7 +124,7 @@ def test_att_with_bidir_lstm():
 
 def test_att_with_bidir_tb_lstm():
     """
-    Bidirectional TabLSTM with attention without adding in the batch
+    Bidirectional LSTMWithPooling with attention without adding in the batch
     """
     batch = 3
     i_size = 10
@@ -147,7 +144,7 @@ def test_att_with_bidir_tb_lstm():
     assert in_.shape == torch.Size([3, 5, 10])  # B x L x S
     ho_t, _ = lstm_bd(in_)
     assert ho_t.shape == torch.Size([3, 5, 8])  # B x L x S
-    att = Attention(h_size=h_size, bidirectional=bidirectional)
+    att = AttentionPooling(h_size=h_size, bidirectional=bidirectional)
     a = att(ho_t)
     assert att.out_featurs == h_size * 2
     assert a.shape == torch.Size([3, 8])  # B x S
@@ -156,13 +153,13 @@ def test_att_with_bidir_tb_lstm():
 @pytest.mark.parametrize(
     "context_awareness",
     [
-        ContextAwarenessType.AVG,
-        ContextAwarenessType.LAST,
-        ContextAwarenessType.ATT,
+        PoolingType.AVG,
+        PoolingType.LAST,
+        PoolingType.ATT,
     ],
 )
 @pytest.mark.parametrize("bidirectional", [False, True])
-def test_TabLSTM_input_padded_batch(
+def test_LSTMWithPooling_input_padded_batch(
     seqs_lengths_insize, context_awareness, bidirectional
 ):
     seqs, lengths, input_size = seqs_lengths_insize

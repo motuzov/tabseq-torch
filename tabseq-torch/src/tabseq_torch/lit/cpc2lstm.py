@@ -11,7 +11,7 @@ from tabseq_torch.dl import (
     PaddedTabBatch,
 )
 from tabseq_torch.nn.cpc import ContrastiveLoss
-from tabseq_torch.nn.lstm import Attention, ContextAwarenessType, TabLSTM
+from tabseq_torch.nn.lstm import AttentionPooling, PoolingType, LSTMWithPooling
 from tabseq_torch.tab2sec import CatColumnsEncoder, NumColumnsEncoder, Tab2Seq
 
 
@@ -32,7 +32,7 @@ class LitContrastiveLSTM(L.LightningModule):
         h_size: int,
         type_columns: TypeColumns,
         bidirectional: bool,
-        context_awareness: ContextAwarenessType,
+        context_awareness: PoolingType,
         lr: float = 1e-3,
         num_layers: int = 1,
         opt_type: OptType = OptType.ADAM,
@@ -48,11 +48,11 @@ class LitContrastiveLSTM(L.LightningModule):
                 NumColumnsEncoder(num_dim=len(type_columns[ColumnType.NUM]))
             )
 
-        self.lstm = TabLSTM(
+        self.lstm = LSTMWithPooling(
             input_size=self.tab2sec.output_size,
             h_size=h_size,
             num_classes=0,
-            context_awareness=context_awareness,
+            pooling_type=context_awareness,
             bidirectional=bidirectional,
             num_layers=num_layers,
         )

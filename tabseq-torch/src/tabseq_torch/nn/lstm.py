@@ -79,7 +79,9 @@ class Hn(RNNPooling):
         return _last_step(h_n, lengths, self._bidirectional)
 
 
-class Attention(nn.Module):
+class AttentionPooling(nn.Module):
+    """Additive (Bahdanau-style) attention that pools (B, T, D) -> (B, D)."""
+
     def __init__(self, h_size, bidirectional: bool):
         super().__init__()
         # Linear layer to calculate attention scores
@@ -100,7 +102,7 @@ class Attention(nn.Module):
         return self._out_featurs
 
 
-class ContextAwareness(Protocol):
+class Pooling(Protocol):
     @property
     def out_featurs(self) -> int: ...
     def __call__(
@@ -108,29 +110,33 @@ class ContextAwareness(Protocol):
     ) -> torch.Tensor: ...
 
 
-class ContextAwarenessType(Enum):
+class PoolingType(Enum):
     AVG = auto()
     LAST = auto()
     ATT = auto()
 
 
 def _create_pooling(
-    ca_type: ContextAwarenessType, h_size: int, bidirectional: bool
+    ca_type: PoolingType, h_size: int, bidirectional: bool
 ) -> RNNPooling:
     match ca_type:
-        case ContextAwarenessType.LAST:
+        case PoolingType.LAST:
             return Hn(h_size=h_size, bidirectional=bidirectional)
-        case ContextAwarenessType.AVG:
+        case PoolingType.AVG:
             return AvgPooling(h_size=h_size, bidirectional=bidirectional)
 
 
-class TabLSTM(nn.Module):
+@dataclass(frozen=True)
+class LSTMWithPoolingConfig:
+    pooling_type: PoolingType = PoolingType.ATT
+
+
+class LSTMWithPooling(nn.Module):
     def __init__(
         self,
         input_size: int,
         h_size: int,
-        num_classes: int = 0,
-        context_awareness: ContextAwarenessType = ContextAwarenessType.AVG,
+        pooling_type: PoolingType = PoolingType.AVG,
         bidirectional: bool = False,
         num_layers=1,
     ):
@@ -142,14 +148,14 @@ class TabLSTM(nn.Module):
             num_layers=num_layers,
             bidirectional=bidirectional,
         )
-        self.ctx_aw: ContextAwareness
-        if context_awareness == ContextAwarenessType.ATT:
-            self.ctx_aw: ContextAwareness = Attention(
+        self.pooling: Pooling
+        if pooling_type == PoolingType.ATT:
+            self.pooling: Pooling = AttentionPooling(
                 h_size=h_size, bidirectional=bidirectional
             )
         else:
-            self.ctx_aw: ContextAwareness = _create_pooling(
-                context_awareness, h_size=h_size, bidirectional=self.lstm.bidirectional
+            self.pooling: Pooling = _create_pooling(
+                pooling_type, h_size=h_size, bidirectional=self.lstm.bidirectional
             )
         self.num_classes = num_classes
         if num_classes > 0:

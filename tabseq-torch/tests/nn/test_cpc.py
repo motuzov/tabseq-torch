@@ -12,7 +12,7 @@ from tabseq_torch.dl.padded_batch import GroupTensors
 from tabseq_torch.dl.tb_dataset import TbDataset
 from tabseq_torch.dl.unit_test_data import create_padded_pair_batch
 from tabseq_torch.nn.cpc import ContrastiveLoss
-from tabseq_torch.nn.lstm import TabLSTM
+from tabseq_torch.nn.lstm import LSTMWithPooling
 from tabseq_torch.tab2sec import NumColumnsEncoder, Tab2Seq
 
 
@@ -36,10 +36,9 @@ def test_cpc(
         encoders=torch.nn.ModuleList([NumColumnsEncoder(num_dim=dataset.num_dim)])
     )
 
-    lstm = TabLSTM(
+    lstm = LSTMWithPooling(
         input_size=tab2sec.output_size,
         h_size=6,
-        num_classes=0,
     )
     batch0 = padded_pair_batch[0]
     enc0 = tab2sec(batch0)
