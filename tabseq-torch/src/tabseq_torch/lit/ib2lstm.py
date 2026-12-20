@@ -17,7 +17,12 @@ from tabseq_torch.dl import (
     PaddedTabBatch,
     TypeColumns,
 )
-from tabseq_torch.nn.lstm import Attention, ContextAwarenessType, TabLSTM
+from tabseq_torch.nn.lstm import (
+    AttentionPooling,
+    PoolingType,
+    LSTMWithPooling,
+    MultiLayerLSTM,
+)
 from tabseq_torch.tab2sec import CatColumnsEncoder, NumColumnsEncoder, Tab2Seq
 
 
@@ -38,7 +43,7 @@ class LitImbBinTabLSTM(L.LightningModule):
         h_size: int,
         type_columns: TypeColumns,
         bidirectional: bool,
-        context_awareness: ContextAwarenessType,
+        pooling_type: PoolingType,
         pos_weight: float | None = None,
         lr: float = 1e-3,
         num_layers: int = 1,
@@ -56,15 +61,23 @@ class LitImbBinTabLSTM(L.LightningModule):
                 NumColumnsEncoder(num_dim=len(type_columns[ColumnType.NUM]))
             )
 
-        self.b_lstm = TabLSTM(
+        self.b_lstm = LSTMWithPooling(
             input_size=self.tab2sec.output_size,
             h_size=h_size,
             num_classes=1,
-            context_awareness=context_awareness,
+            pooling_type=pooling_type,
             bidirectional=bidirectional,
             num_layers=num_layers,
         )
-
+        self.h2s = torch.nn.Linear(in_features=self.b_lstm.h_size, out_features=1)
+        """
+        self.b_lstm  = MultiLayerLSTM(
+            input_size=self.tab2sec.output_size,
+            h_size=h_size,
+            num_layers=num_layers,
+            bidirectional=bidirectional,
+        )
+        """
         self.train_auc = BinaryAUROC()
         self.val_auc = BinaryAUROC()
         self.val_pr_curve = BinaryPrecisionRecallCurve()
@@ -80,8 +93,9 @@ class LitImbBinTabLSTM(L.LightningModule):
 
     def _forward(self, batch: PaddedTabBatch) -> torch.Tensor:
         e_batch: torch.Tensor = self.tab2sec(batch)
-        output = self.b_lstm(e_batch, batch.lengths).squeeze(-1)
-        return output
+        h = self.b_lstm(e_batch, batch.lengths).squeeze(-1)
+        s = self.h2s(h)
+        return h, s
 
     def _log_auc(self, probs: torch.Tensor, targets: torch.Tensor, batch_idx: int):
         self.train_auc.update(probs.cpu(), targets.cpu())
@@ -103,7 +117,7 @@ class LitImbBinTabLSTM(L.LightningModule):
             self.train_auc.reset()
 
     def training_step(self, batch: PaddedTabBatch, batch_idx):
-        logits = self._forward(batch)
+        _, logits = self._forward(batch)
         loss = self.loss(logits, batch.targets.float())
         probs = torch.sigmoid(logits.detach())
         batch_size = len(batch)
@@ -121,6 +135,10 @@ class LitImbBinTabLSTM(L.LightningModule):
         self._log_auc(probs=probs, targets=batch.targets, batch_idx=batch_idx)
 
         return loss
+
+    def predict_step(self, batch: PaddedTabBatch, batch_idx):
+        h, s = self._forward(batch)
+        return h, s
 
     def on_train_epoch_end(self): ...
 

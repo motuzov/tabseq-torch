@@ -35,9 +35,11 @@ class LitMulticlassTabLSTM(L.LightningModule):
         self.lstm = LSTMWithPooling(
             input_size=self.tab2sec.output_size,
             h_size=h_size,
-            num_classes=num_classes,
-            context_awareness=ContextAwarenessType.LAST,
+            pooling_type=PoolingType.LAST,
             num_layers=num_layers,
+        )
+        self.h2s = torch.nn.Linear(
+            in_features=self.lstm.h_size, out_features=num_classes
         )
         self.loss = torch.nn.CrossEntropyLoss()
         self.lr = lr
@@ -45,9 +47,10 @@ class LitMulticlassTabLSTM(L.LightningModule):
 
     def _forward(self, batch: PaddedTabBatch):
         rnn_batch: torch.Tensor = self.tab2sec(batch)
-        output = self.lstm(rnn_batch, batch.lengths)
-        loss = self.loss(output, batch.targets)
-        acc = self.accuracy(output, batch.targets)
+        h = self.lstm(rnn_batch, batch.lengths)
+        s = self.h2s(h)
+        loss = self.loss(s, batch.targets)
+        acc = self.accuracy(s, batch.targets)
         return loss, acc
 
     def training_step(self, batch: PaddedTabBatch, batch_idx):

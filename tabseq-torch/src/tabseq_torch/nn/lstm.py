@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Protocol
 
@@ -144,6 +145,7 @@ class LSTMWithPooling(nn.Module):
         pooling_type: PoolingType = PoolingType.AVG,
         bidirectional: bool = False,
         num_layers=1,
+        dropout: float = 0.1,
     ):
         super().__init__()
         self.lstm = nn.LSTM(
@@ -162,11 +164,7 @@ class LSTMWithPooling(nn.Module):
             self.pooling: Pooling = _create_pooling(
                 pooling_type, h_size=h_size, bidirectional=self.lstm.bidirectional
             )
-        self.num_classes = num_classes
-        if num_classes > 0:
-            self.e2o = nn.Linear(
-                in_features=self.ctx_aw.out_featurs, out_features=num_classes
-            )
+        self.dropout = nn.Dropout(dropout)
 
     def forward(self, batch: torch.Tensor, lengths: torch.Tensor | None = None):
         """
