@@ -186,7 +186,201 @@ class LSTMWithPooling(nn.Module):
             h_n, _ = pad_packed_sequence(
                 packed_h_n, batch_first=True, total_length=batch.size(1)
             )
-        e = self.ctx_aw(h_n, lengths)
-        if self.num_classes > 0:
-            return self.e2o(e)
-        return e
+        pooled_h = self.pooling(h_n, lengths)
+        h = self.dropout(pooled_h)
+        return h
+
+    @property
+    def h_size(self) -> int:
+        return self.pooling.out_featurs
+
+
+class LSTMAttentionBlock(nn.Module):
+    """One LSTM layer followed by multi-head self-attention."""
+
+    def __init__(
+        self,
+        input_size: int,
+        hidden_size: int,
+        num_heads: int = 4,
+        bidirectional: bool = False,
+        dropout: float = 0.1,
+        causal: bool = False,
+    ):
+        super().__init__()
+        self.bidirectional = bidirectional
+        self.causal = causal
+        self.out_size = hidden_size * (2 if bidirectional else 1)
+
+        if self.out_size % num_heads != 0:
+            raise ValueError(
+                f"LSTM output size ({self.out_size}) must be divisible by num_heads ({num_heads})"
+            )
+        if causal and bidirectional:
+            raise ValueError("A causal block cannot use a bidirectional LSTM.")
+
+        self.lstm = nn.LSTM(
+            input_size=input_size,
+            hidden_size=hidden_size,
+            num_layers=1,
+            batch_first=True,
+            bidirectional=bidirectional,
+        )
+        # Project the input for the residual connection if the sizes differ.
+        self.res_proj = (
+            nn.Linear(input_size, self.out_size)
+            if input_size != self.out_size
+            else nn.Identity()
+        )
+        self.norm1 = nn.LayerNorm(self.out_size)
+
+        self.attn = nn.MultiheadAttention(
+            embed_dim=self.out_size,
+            num_heads=num_heads,
+            dropout=dropout,
+            batch_first=True,
+        )
+        self.norm2 = nn.LayerNorm(self.out_size)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(
+        self,
+        batch: torch.Tensor,  # (B, T, input_size)
+        lengths: torch.Tensor = None,  # (B,)
+        pad_mask: torch.Tensor = None,  # (B, T), True = pad
+        state: tuple[torch.Tensor, torch.Tensor] | None = None,
+    ):
+        B, T, _ = batch.shape
+
+        # ---- LSTM (packed so padding doesn't pollute the hidden state) ----
+        if lengths is not None:
+            packed = pack_padded_sequence(
+                batch, lengths.cpu(), batch_first=True, enforce_sorted=False
+            )
+            packed_out, (h, c) = self.lstm(packed, state)
+            lstm_out, _ = pad_packed_sequence(
+                packed_out, batch_first=True, total_length=T
+            )
+        else:
+            lstm_out, (h, c) = self.lstm(batch, state)
+
+        y = self.norm1(self.res_proj(batch) + self.dropout(lstm_out))
+
+        # ---- Self-attention over the LSTM outputs ----
+        attn_mask = None
+        if self.causal:
+            # True above the diagonal = position j is not visible from position i.
+            attn_mask = torch.triu(
+                torch.ones(T, T, dtype=torch.bool, device=batch.device), diagonal=1
+            )
+
+        attn_out, attn_weights = self.attn(
+            y,
+            y,
+            y,
+            key_padding_mask=pad_mask,
+            attn_mask=attn_mask,
+            need_weights=True,
+            average_attn_weights=True,  # (B, T, T)
+        )
+        out = self.norm2(y + self.dropout(attn_out))
+
+        # Zero out padded positions so they stay clean for the next block.
+        if pad_mask is not None:
+            out = out.masked_fill(pad_mask.unsqueeze(-1), 0.0)
+
+        return out, (h, c), attn_weights
+
+
+def lengths_to_padding_mask(lengths: torch.Tensor, max_len: int) -> torch.Tensor:
+    """Return a bool mask of shape (B, T) where True marks PADDED positions."""
+    idx = torch.arange(max_len, device=lengths.device).unsqueeze(0)  # (1, T)
+    return idx >= lengths.unsqueeze(1)
+
+
+@dataclass(frozen=True)
+class MultiLayerLSTMConfig:
+    pooling_type: PoolingType = PoolingType.ATT
+
+
+class MultiLayerLSTM(nn.Module):
+    """
+    Stack of LSTM -> Attention blocks.
+
+    Args:
+        input_size:    features per timestep of the input.
+        h_size:   LSTM hidden size per direction.
+        num_layers:    number of LSTM+Attention blocks.
+        num_heads:     attention heads per block.
+        output_size:   if given, adds attention pooling + a linear head and
+                       returns (B, output_size). If None, returns (B, T, D).
+        bidirectional: use bidirectional LSTMs.
+        dropout:       dropout used inside every block.
+        causal:        mask future timesteps in attention (forces unidirectional).
+    """
+
+    def __init__(
+        self,
+        input_size: int,
+        h_size: int = 128,
+        num_layers: int = 3,
+        num_heads: int = 4,
+        output_size: int | None = None,
+        bidirectional: bool = False,
+        dropout: float = 0.1,
+        causal: bool = False,
+    ):
+        super().__init__()
+        self.blocks = nn.ModuleList()
+        in_size = input_size
+        for _ in range(num_layers):
+            block = LSTMAttentionBlock(
+                input_size=in_size,
+                hidden_size=h_size,
+                num_heads=num_heads,
+                bidirectional=bidirectional,
+                dropout=dropout,
+                causal=causal,
+            )
+            self.blocks.append(block)
+            in_size = block.out_size
+
+        self.out_dim = in_size
+        self.head = None
+        if output_size is not None:
+            self.pool = AttentionPooling(self.out_dim)
+            self.head = nn.Sequential(
+                nn.Dropout(dropout),
+                nn.Linear(self.out_dim, output_size),
+            )
+
+    def forward(
+        self,
+        batch: torch.Tensor,  # (B, T, input_size)
+        lengths: torch.Tensor | None = None,  # (B,) true lengths, optional
+        return_attention: bool = False,
+    ):
+        _, T, _ = batch.shape
+        pad_mask = (
+            lengths_to_padding_mask(lengths.to(batch.device), T)
+            if lengths is not None
+            else None
+        )
+
+        all_attn: list[torch.Tensor] = []
+        final_states = []
+        for block in self.blocks:
+            h_n, state, attn = block(batch, lengths=lengths, pad_mask=pad_mask)
+            all_attn.append(attn)
+            final_states.append(state)
+
+        if self.head is None:
+            out = h_n  # (B, T, D)
+        else:
+            pooled_h_n, pool_w = self.pool(h_n, pad_mask)
+            all_attn.append(pool_w)
+            out = self.head(pooled_h_n)  # (B, output_size)
+
+        if return_attention:
+            return out, all_attn, final_states
+        return out
