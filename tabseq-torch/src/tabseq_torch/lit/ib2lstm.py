@@ -92,8 +92,8 @@ class LitImbBinTabLSTM(L.LightningModule):
 
     def _forward(self, batch: PaddedTabBatch) -> torch.Tensor:
         e_batch: torch.Tensor = self.tab2sec(batch)
-        h = self.b_lstm(e_batch, batch.lengths).squeeze(-1)
-        s = self.h2s(h)
+        h = self.b_lstm(e_batch, batch.lengths)
+        s = self.h2s(h).squeeze(-1)
         return h, s
 
     def _log_auc(self, probs: torch.Tensor, targets: torch.Tensor, batch_idx: int):
@@ -143,7 +143,7 @@ class LitImbBinTabLSTM(L.LightningModule):
 
     def validation_step(self, batch, batch_idx):
         # manage memory with self.trainer.val_check_interval
-        logits = self._forward(batch)
+        _, logits = self._forward(batch)
         self._validation_step_num_batchs_checksum += 1
         targets = batch.targets
         loss = self.loss(logits, batch.targets.float())
