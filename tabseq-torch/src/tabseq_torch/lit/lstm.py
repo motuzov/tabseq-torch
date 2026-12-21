@@ -8,7 +8,7 @@ from tabseq_torch.dl import (
     ColumnType,
     PaddedTabBatch,
 )
-from tabseq_torch.nn.lstm import PoolingType, LSTMWithPooling
+from tabseq_torch.nn.lstm import PoolingType, LSTMWithPooling, default_lstm_pooling_cfg
 from tabseq_torch.tab2sec import CatColumnsEncoder, Encoder, NumColumnsEncoder, Tab2Seq
 
 
@@ -35,7 +35,7 @@ class LitMulticlassTabLSTM(L.LightningModule):
         self.lstm = LSTMWithPooling(
             input_size=self.tab2sec.output_size,
             h_size=h_size,
-            pooling_type=PoolingType.LAST,
+            cfg=default_lstm_pooling_cfg,
             num_layers=num_layers,
         )
         self.h2s = torch.nn.Linear(

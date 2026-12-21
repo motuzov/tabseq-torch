@@ -9,6 +9,7 @@ import pytest
 import torch
 from torch.nn.utils.rnn import pad_sequence, pack_padded_sequence, pad_packed_sequence
 from tabseq_torch.nn import LSTMWithPooling, PoolingType, AttentionPooling
+from tabseq_torch.nn.lstm import LSTMWithPoolingConfig, default_lstm_pooling_cfg
 from tabseq_torch.dl.types import ColTensor
 
 
@@ -21,7 +22,7 @@ def seqs_lengths_insize() -> tuple[list[ColTensor], torch.Tensor, int]:
 
 
 def _model(
-    context_awareness,
+    cfg: LSTMWithPoolingConfig,
     bidirectional,
     input_size=6,
     h_size=5,
@@ -31,7 +32,7 @@ def _model(
     model = LSTMWithPooling(
         input_size=input_size,
         h_size=h_size,
-        pooling_type=context_awareness,
+        cfg=cfg,
         bidirectional=bidirectional,
         num_layers=2,
     )
@@ -107,12 +108,12 @@ def test_att_with_bidir_lstm():
     assert lstm_h_t.shape[-1] == 2 * h_size
     att = AttentionPooling(h_size=h_size, bidirectional=bidirectional)
     expected_ho_t = att(lstm_h_t)
-    assert att.out_featurs == h_size * 2
+    assert att.out_size == h_size * 2
     assert expected_ho_t.shape == torch.Size([3, 8])  # B x 2*H
 
     # setting num_classes=0 switching of the h2o(h) linear layer
     tab_lstm_bd = _model(
-        context_awareness=PoolingType.ATT,
+        cfg=default_lstm_pooling_cfg,
         bidirectional=True,
         input_size=i_size,
         h_size=h_size,
@@ -146,12 +147,12 @@ def test_att_with_bidir_tb_lstm():
     assert ho_t.shape == torch.Size([3, 5, 8])  # B x L x S
     att = AttentionPooling(h_size=h_size, bidirectional=bidirectional)
     a = att(ho_t)
-    assert att.out_featurs == h_size * 2
+    assert att.out_size == h_size * 2
     assert a.shape == torch.Size([3, 8])  # B x S
 
 
 @pytest.mark.parametrize(
-    "context_awareness",
+    "pooling_type",
     [
         PoolingType.AVG,
         PoolingType.LAST,
@@ -160,11 +161,15 @@ def test_att_with_bidir_tb_lstm():
 )
 @pytest.mark.parametrize("bidirectional", [False, True])
 def test_LSTMWithPooling_input_padded_batch(
-    seqs_lengths_insize, context_awareness, bidirectional
+    seqs_lengths_insize, pooling_type, bidirectional
 ):
     seqs, lengths, input_size = seqs_lengths_insize
 
-    tab_lstm = _model(context_awareness, bidirectional, input_size=input_size)
+    tab_lstm = _model(
+        cfg=LSTMWithPoolingConfig(pooling_type=pooling_type),
+        bidirectional=bidirectional,
+        input_size=input_size,
+    )
 
     padded = pad_sequence(seqs, batch_first=True, padding_value=0.0)
     o = tab_lstm(padded, lengths)

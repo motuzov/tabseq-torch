@@ -19,9 +19,12 @@ from tabseq_torch.dl import (
 )
 from tabseq_torch.nn.lstm import (
     AttentionPooling,
-    PoolingType,
     LSTMWithPooling,
+    LSTMWithPoolingConfig,
     MultiLayerLSTM,
+    MultiLayerLSTMConfig,
+    PoolingType,
+    default_lstm_pooling_cfg,
 )
 from tabseq_torch.tab2sec import CatColumnsEncoder, NumColumnsEncoder, Tab2Seq
 
@@ -43,7 +46,7 @@ class LitImbBinTabLSTM(L.LightningModule):
         h_size: int,
         type_columns: TypeColumns,
         bidirectional: bool,
-        pooling_type: PoolingType,
+        cfg: LSTMWithPoolingConfig | MultiLayerLSTMConfig = default_lstm_pooling_cfg,
         pos_weight: float | None = None,
         lr: float = 1e-3,
         num_layers: int = 1,
@@ -60,23 +63,23 @@ class LitImbBinTabLSTM(L.LightningModule):
             self.tab2sec.encoders.append(
                 NumColumnsEncoder(num_dim=len(type_columns[ColumnType.NUM]))
             )
+        if isinstance(cfg, LSTMWithPoolingConfig):
+            self.b_lstm = LSTMWithPooling(
+                input_size=self.tab2sec.output_size,
+                h_size=h_size,
+                cfg=cfg,
+                bidirectional=bidirectional,
+                num_layers=num_layers,
+            )
+        elif isinstance(cfg, MultiLayerLSTMConfig):
+            self.b_lstm = MultiLayerLSTM(
+                input_size=self.tab2sec.output_size,
+                h_size=h_size,
+                num_layers=num_layers,
+                bidirectional=bidirectional,
+            )
 
-        self.b_lstm = LSTMWithPooling(
-            input_size=self.tab2sec.output_size,
-            h_size=h_size,
-            pooling_type=pooling_type,
-            bidirectional=bidirectional,
-            num_layers=num_layers,
-        )
         self.h2s = torch.nn.Linear(in_features=self.b_lstm.h_size, out_features=1)
-        """
-        self.b_lstm  = MultiLayerLSTM(
-            input_size=self.tab2sec.output_size,
-            h_size=h_size,
-            num_layers=num_layers,
-            bidirectional=bidirectional,
-        )
-        """
         self.train_auc = BinaryAUROC()
         self.val_auc = BinaryAUROC()
         self.val_pr_curve = BinaryPrecisionRecallCurve()
