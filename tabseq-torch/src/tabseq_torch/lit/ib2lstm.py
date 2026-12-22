@@ -76,6 +76,7 @@ class LitImbBinTabLSTM(L.LightningModule):
                 input_size=self.tab2sec.output_size,
                 h_size=h_size,
                 num_layers=num_layers,
+                cfg=cfg,
                 bidirectional=bidirectional,
             )
 

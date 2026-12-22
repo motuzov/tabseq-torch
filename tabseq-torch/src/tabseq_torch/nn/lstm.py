@@ -177,13 +177,13 @@ class LSTMWithPooling(nn.Module):
             num_layers=num_layers,
             bidirectional=bidirectional,
         )
-        self.pooling: Pooling
+        self.pool: Pooling
         if cfg.pooling_type == PoolingType.ATT:
-            self.pooling: Pooling = AttentionPooling(
+            self.pool: Pooling = AttentionPooling(
                 h_size=h_size, bidirectional=bidirectional
             )
         else:
-            self.pooling: Pooling = _create_pooling(
+            self.pool: Pooling = _create_pooling(
                 cfg.pooling_type, h_size=h_size, bidirectional=self.lstm.bidirectional
             )
         self.dropout = nn.Dropout(dropout)
@@ -203,13 +203,13 @@ class LSTMWithPooling(nn.Module):
             batch_in=batch_in,
             lengths=lengths,
         )
-        pooled_h = self.pooling(h_n, lengths)
+        pooled_h = self.pool(h_n, lengths)
         h = self.dropout(pooled_h)
         return h
 
     @property
     def h_size(self) -> int:
-        return self.pooling.out_size
+        return self.pool.out_size
 
 
 class LSTMAttentionBlock(nn.Module):
@@ -311,7 +311,7 @@ def lengths_to_padding_mask(lengths: torch.Tensor, max_len: int) -> torch.Tensor
 @dataclass(frozen=True)
 class MultiLayerLSTMConfig:
     num_heads: int = 4
-    causal: bool = (False,)
+    causal: bool = False
 
 
 default_multilayer_lstm_cfg = MultiLayerLSTMConfig()
@@ -378,7 +378,12 @@ class MultiLayerLSTM(nn.Module):
         self.block_a = []
         for block in self.blocks:
             h_n, a = block(batch_in, lengths=lengths, pad_mask=pad_mask)
+            batch_in = h_n
             self.block_a.append(a)
 
         h = self.pool(h_n)
         return h
+
+    @property
+    def h_size(self) -> int:
+        return self.pool.out_size
