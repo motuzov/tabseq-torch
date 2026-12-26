@@ -71,7 +71,7 @@ class TbDataset:
             if isinstance(target, list):
                 target = target[0]
             # del group_items[self.target_column]
-        group_items = {k: v[: self.max_seq_len] for k, v in group_items.items()}
+        group_items = {k: v[-self.max_seq_len :] for k, v in group_items.items()}
         return GroupTensors(
             column_tensor={
                 column: self._items2tensor(group_items[column], cast(str, column))
