@@ -15,6 +15,7 @@ def create_lzdataset(
     num_columns=meta.num_columns,
     dryrun=False,
     load_target_column=True,
+    min_len=0,
 ) -> LazyDataset:
     target_column = None
     if load_target_column:
@@ -31,4 +32,5 @@ def create_lzdataset(
         num_chunk_per_worker=num_chunk_per_worker,
         colset_name=colset_name,
         dryrun=dryrun,
+        min_len=min_len,
     )

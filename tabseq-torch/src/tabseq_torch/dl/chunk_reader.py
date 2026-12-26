@@ -37,6 +37,12 @@ class ChunkInfo:
     do_groupby: bool
 
 
+@dataclass
+class AugParams:
+    trimmig_len: int = 0
+    min_len: int = 7
+
+
 class ChunkReader:
     # Reads all data chunk by chunk and group by group
 
@@ -87,7 +93,7 @@ class ChunkReader:
         raise NotImplementedError()
 
     @abstractmethod
-    def get_group_items(self, gidx: int, aug: bool) -> TbGroupItems:
+    def get_group_items(self, gidx: int, aug: AugParams | None) -> TbGroupItems:
         raise NotImplementedError()
 
     @abstractmethod
@@ -125,6 +131,7 @@ class DDChunkReader(ChunkReader):
         num_chunk_per_worker: int,
         num_groups: int,
         memlimit_gb: float = 1.5,
+        min_len=2,
     ) -> None:
         super().__init__(
             groupby=groupby,
@@ -146,7 +153,7 @@ class DDChunkReader(ChunkReader):
         self._chunk_dfs: list[pd.DataFrame] = []
         self.df_targets_chunk: pd.DataFrame = pd.DataFrame()
         self.memunit: MemUnit = MemUnit.MB
-        self.aug_max_len = 7
+        self._min_len = min_len
 
     def add_chunk_info(
         self,
@@ -219,6 +226,7 @@ class DDChunkReader(ChunkReader):
         else:
             df.set_index(self.groupby, inplace=True)
         conn.close()
+        # filter by self._min_len
         return df
 
     def materialize(self, chunk_id: int) -> None:
@@ -245,14 +253,16 @@ class DDChunkReader(ChunkReader):
     ):
         return self.df_targets_chunk.loc[gidx][column]
 
-    def get_group_items(self, gidx: int, aug: bool = False) -> TbGroupItems:
+    def get_group_items(self, gidx: int, aug: AugParams = None) -> TbGroupItems:
         group_items: TbGroupItems = {}
         for df in self._chunk_dfs:
             gdf = df.loc[gidx]
             group_items |= gdf.to_dict()
-        if aug:
+        if aug is not None:
             group_items = random_slice(
-                pd.DataFrame(group_items), min_len=self.aug_max_len
+                pd.DataFrame(group_items),
+                min_len=aug.min_len,
+                trimmig_len=aug.trimmig_len,
             ).to_dict(orient="list")
         return group_items
 

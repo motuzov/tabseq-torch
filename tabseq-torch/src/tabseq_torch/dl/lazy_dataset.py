@@ -10,7 +10,7 @@ import polars as pl
 from torch.utils.data import IterableDataset
 
 from tabseq_torch.dl import CatNum
-from tabseq_torch.dl.chunk_reader import ChunkReader, DDChunkReader
+from tabseq_torch.dl.chunk_reader import AugParams, ChunkReader, DDChunkReader
 from tabseq_torch.dl.encoder import read_json
 from tabseq_torch.dl.padded_batch import GroupTensors
 from tabseq_torch.dl.tb_dataset import ColumnType, TbDataset
@@ -164,6 +164,7 @@ class LazyDataset(TbDataset, IterableDataset):
     def __init__(
         self,
         chunk_reader: ChunkReader,
+        min_len=0,
         gen_pairs=False,
         dryrun=False,
     ) -> None:
@@ -184,13 +185,14 @@ class LazyDataset(TbDataset, IterableDataset):
         self.targetmeta: TargetsMetadata | None = None
         self._gen_pairs = gen_pairs
         self._dryrun = dryrun
+        self.aug_params: AugParams | None = None
+        self.aug_pair_params = AugParams()
+        # self.max_len = 100
+        self.min_len = min_len
 
     @property
     def chunk_reader(self) -> ChunkReader:
         return self._chunk_reader
-
-    def set_aug_min_len(self, aug_max_len):
-        self.chunk_reader.aug_max_len = aug_max_len
 
     def set_data_source(
         self,
@@ -273,7 +275,7 @@ class LazyDataset(TbDataset, IterableDataset):
     def _create_pair(
         self, gt1: GroupTensors, gid2: int, is_positive: int = 0
     ) -> tuple[GroupTensors, GroupTensors] | None:
-        group_items = self._chunk_reader.get_group_items(gid2, aug=True)
+        group_items = self._chunk_reader.get_group_items(gid2, self.aug_pair_params)
         gt1.cpc_is_positive = is_positive
         if not group_items:
             return None
@@ -291,8 +293,14 @@ class LazyDataset(TbDataset, IterableDataset):
             num_neg = 3
             for gid in random.sample(gids, len(gids)):
                 gt: GroupTensors = self.create_group_data(
-                    group_items=self._chunk_reader.get_group_items(gid), gid=gid
+                    group_items=self._chunk_reader.get_group_items(
+                        gid,
+                        self.aug_params,
+                    ),
+                    gid=gid,
                 )
+                if self.min_len > 0 and len(gt) < self.min_len:
+                    continue
                 if self._gen_pairs:
                     for _ in range(num_positive):
                         pair = self._create_pair(gt, gid, is_positive=1)

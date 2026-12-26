@@ -12,6 +12,6 @@ def test_random_slice(mock_getrandbits, mock_default_rng):
 
     df_input = pd.DataFrame({"val": range(10)})
     df_expected = pd.DataFrame({"val": [3, 4, 5, 6, 7]}, index=[3, 4, 5, 6, 7])
-    df_res = random_slice(df_input)
+    df_res = random_slice(df_input, seed=4)
 
     pd.testing.assert_frame_equal(df_res, df_expected)
