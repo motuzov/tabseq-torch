@@ -55,3 +55,11 @@ class CkptMng:
         if not Path(ckpt_path_).exists():
             return None
         return ckpt_path_
+
+
+class CfgMng:
+    def __init__(self, log_dir):
+        self._log_dir = log_dir
+        # read cfg by ckpt
+        # TensorBoardLogger version="exp_baseline_v1",  # Displays as v_num=exp_baseline_v1
+        # so version=f"{model_config}_{training_opt_params}" in log_dir ckpt congfig
